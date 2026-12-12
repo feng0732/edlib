@@ -225,6 +225,104 @@ extern "C" {
 
 
     /**
+     * Aligns many pairs of sequences in a single call, reusing internal working
+     * memory between the alignments. This has the same semantics as calling
+     * edlibAlign() on every pair, but spends much less time on per-call setup.
+     *
+     * For each pair i the result results[i] corresponds exactly to
+     * edlibAlign(queries[i], queryLengths[i], targets[i], targetLengths[i], config).
+     * The order of results is the same as the order of the input pairs.
+     *
+     * Both arrays of sequences and both arrays of lengths must contain at least
+     * numAlignments elements. Sequences may have length 0.
+     *
+     * @param [in] queries  Array of numAlignments query sequences.
+     * @param [in] queryLengths  Array of numAlignments query lengths.
+     * @param [in] targets  Array of numAlignments target sequences.
+     * @param [in] targetLengths  Array of numAlignments target lengths.
+     * @param [in] numAlignments  Number of pairs to align, non-negative.
+     * @param [in] config  Alignment parameters shared by all pairs.
+     * @return  Array of numAlignments results, or NULL on failure.
+     *          It must be released with edlibFreeAlignResults().
+     */
+    EDLIB_API EdlibAlignResult* edlibAlignBatch(
+        const char* const* queries,
+        const int* queryLengths,
+        const char* const* targets,
+        const int* targetLengths,
+        int numAlignments,
+        EdlibAlignConfig config
+    );
+
+    /**
+     * Aligns one query against many targets in a single call.
+     * Shares the per-call setup and the reusable working memory between all
+     * alignments, which makes this faster than calling edlibAlign() for every
+     * target.
+     *
+     * For each target i the result results[i] corresponds exactly to
+     * edlibAlign(query, queryLength, targets[i], targetLengths[i], config).
+     *
+     * @param [in] query  Query sequence, shared by all alignments.
+     * @param [in] queryLength  Number of characters in query.
+     * @param [in] targets  Array of numTargets target sequences.
+     * @param [in] targetLengths  Array of numTargets target lengths.
+     * @param [in] numTargets  Number of targets to align, non-negative.
+     * @param [in] config  Alignment parameters shared by all targets.
+     * @return  Array of numTargets results, or NULL on failure.
+     *          It must be released with edlibFreeAlignResults().
+     */
+    EDLIB_API EdlibAlignResult* edlibAlignMany(
+        const char* query,
+        int queryLength,
+        const char* const* targets,
+        const int* targetLengths,
+        int numTargets,
+        EdlibAlignConfig config
+    );
+
+    /**
+     * Frees an array of results returned by edlibAlignBatch() or
+     * edlibAlignMany(), including memory owned by each of the results.
+     * @param [in] results  Array of results, may be NULL.
+     * @param [in] numResults  Number of results in the array.
+     */
+    EDLIB_API void edlibFreeAlignResults(EdlibAlignResult* results, int numResults);
+
+    /**
+     * Batch alignment with a compact result representation. It performs the
+     * same alignments as edlibAlignBatch()/edlibAlignMany(), but stores all
+     * results in a handful of flat arrays. This keeps the peak memory of a
+     * large batch small, which matters when only some members of each result
+     * are needed at a time (the Python binding builds its dictionaries this
+     * way).
+     *
+     * The returned pointer is opaque and must be freed with
+     * edlibFreeCompactBatch(). Accessors below never allocate.
+     */
+    EDLIB_API void* edlibAlignBatchCompact(
+        const char* const* queries, const int* queryLengths,
+        const char* const* targets, const int* targetLengths,
+        int numAlignments, EdlibAlignConfig config);
+    EDLIB_API void* edlibAlignManyCompact(
+        const char* query, int queryLength,
+        const char* const* targets, const int* targetLengths,
+        int numTargets, EdlibAlignConfig config);
+    EDLIB_API int edlibCompactBatchNumResults(const void* batch);
+    EDLIB_API int edlibCompactBatchStatus(const void* batch, int index);
+    EDLIB_API int edlibCompactBatchEditDistance(const void* batch, int index);
+    EDLIB_API int edlibCompactBatchAlphabetLength(const void* batch, int index);
+    EDLIB_API int edlibCompactBatchNumLocations(const void* batch, int index);
+    /** Interleaved (start, end) pairs. start is -1 if start locations were not computed. */
+    EDLIB_API const int* edlibCompactBatchLocations(const void* batch, int index);
+    /** Non-zero if this result has real start locations (not just end locations). */
+    EDLIB_API int edlibCompactBatchHasStartLocations(const void* batch, int index);
+    EDLIB_API const unsigned char* edlibCompactBatchAlignment(const void* batch, int index,
+                                                              int* alignmentLength);
+    EDLIB_API void edlibFreeCompactBatch(void* batch);
+
+
+    /**
      * Aligns two sequences (query and target) using edit distance (levenshtein distance).
      * Through config parameter, this function supports different alignment methods (global, prefix, infix),
      * as well as different modes of search (tasks).

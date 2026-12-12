@@ -36,4 +36,30 @@ cdef extern from "edlib.h" nogil:
                                  const char* target, int targetLength,
                                  const EdlibAlignConfig config)
 
+     EdlibAlignResult* edlibAlignBatch(const char* const* queries, const int* queryLengths,
+                                       const char* const* targets, const int* targetLengths,
+                                       int numAlignments, EdlibAlignConfig config)
+
+     EdlibAlignResult* edlibAlignMany(const char* query, int queryLength,
+                                      const char* const* targets, const int* targetLengths,
+                                      int numTargets, EdlibAlignConfig config)
+
+     void edlibFreeAlignResults(EdlibAlignResult* results, int numResults)
+
+     void* edlibAlignBatchCompact(const char* const* queries, const int* queryLengths,
+                                  const char* const* targets, const int* targetLengths,
+                                  int numAlignments, EdlibAlignConfig config)
+     void* edlibAlignManyCompact(const char* query, int queryLength,
+                                 const char* const* targets, const int* targetLengths,
+                                 int numTargets, EdlibAlignConfig config)
+     int edlibCompactBatchNumResults(const void* batch)
+     int edlibCompactBatchStatus(const void* batch, int index)
+     int edlibCompactBatchEditDistance(const void* batch, int index)
+     int edlibCompactBatchAlphabetLength(const void* batch, int index)
+     int edlibCompactBatchNumLocations(const void* batch, int index)
+     const int* edlibCompactBatchLocations(const void* batch, int index)
+     int edlibCompactBatchHasStartLocations(const void* batch, int index)
+     const unsigned char* edlibCompactBatchAlignment(const void* batch, int index, int* alignmentLength)
+     void edlibFreeCompactBatch(void* batch)
+
      char* edlibAlignmentToCigar(const unsigned char* alignment, int alignmentLength, EdlibCigarFormat cigarFormat)

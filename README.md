@@ -235,6 +235,20 @@ printf("%s", cigar);
 free(cigar);
 ```
 
+### Aligning many sequences at once
+When many short sequences are aligned, most of the time can go into per-call setup rather than into the alignment itself.
+`edlibAlignBatch()` aligns many pairs at once and `edlibAlignMany()` aligns one query against many targets, in both cases reusing internal working memory between the alignments.
+Every result is identical to the result of the corresponding `edlibAlign()` call.
+```c
+// Align one query against many targets.
+EdlibAlignResult* results = edlibAlignMany(query, queryLength, targets, targetLengths,
+                                           numTargets, edlibDefaultAlignConfig());
+for (int i = 0; i < numTargets; i++) {
+    printf("%d\n", results[i].editDistance);
+}
+edlibFreeAlignResults(results, numTargets);
+```
+
 ## API documentation
 
 For complete documentation of Edlib library API, visit [http://martinsos.github.io/edlib](https://martinsos.github.io/edlib) (should be updated to the latest release).

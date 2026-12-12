@@ -122,6 +122,30 @@ Aligns ``query`` against ``target`` with edit distance.
     
 ..  [[[end]]]
 
+align_many() and align_batch()
+------------------------------
+
+.. code:: python
+
+    align_many(query, targets, [mode], [task], [k], [additionalEqualities])
+    align_batch(queries, targets, [mode], [task], [k], [additionalEqualities])
+
+Align one query against many targets, or many query/target pairs, in a single
+native call. The per-call setup and the reusable working memory are shared
+between the alignments, so aligning many short sequences this way is
+considerably faster than calling ``align()`` for each of them.
+
+Results are returned in input order. ``align_many()`` and ``align_batch()``
+return a list of dictionaries that are identical to the corresponding
+``align()`` results. ``align_many_arrays()`` and ``align_batch_arrays()`` return
+the same information as one dictionary whose values are lists with one entry per
+alignment, which avoids building a dictionary per alignment.
+
+.. code:: python
+
+    results = edlib.align_many("ACGT", ["ACGT", "TTTT"], task="path")
+    distances = edlib.align_many_arrays("ACGT", ["ACGT", "TTTT"])["editDistance"]
+
 getNiceAlignment()
 ------------------
 

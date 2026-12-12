@@ -552,6 +552,93 @@ bool testCustomEqualityRelation() {
     return allPass;
 }
 
+// Batch entry points must match single calls result for result.
+bool testBatchParity() {
+    printf("Batch parity:\n");
+    bool allPass = true;
+
+    const int numPairs = 6;
+    const char* queries[numPairs] = {"ACGTACGT", "TTTT", "", "telephone", "ACTG", "GGGGCCCC"};
+    int queryLengths[numPairs] = {8, 4, 0, 9, 4, 8};
+    const char* targets[numPairs] = {"ACGTTCGT", "TTTTTT", "ACGT", "elephant", "CACTRT", "CCCCGGGG"};
+    int targetLengths[numPairs] = {8, 6, 4, 8, 6, 8};
+
+    EdlibAlignMode modes[3] = {EDLIB_MODE_NW, EDLIB_MODE_SHW, EDLIB_MODE_HW};
+    EdlibAlignTask tasks[3] = {EDLIB_TASK_DISTANCE, EDLIB_TASK_LOC, EDLIB_TASK_PATH};
+    int ks[2] = {-1, 3};
+
+    for (int m = 0; m < 3; m++) {
+        for (int t = 0; t < 3; t++) {
+            for (int kIdx = 0; kIdx < 2; kIdx++) {
+                EdlibAlignConfig config = edlibNewAlignConfig(ks[kIdx], modes[m], tasks[t], NULL, 0);
+                EdlibAlignResult* batch = edlibAlignBatch(
+                        queries, queryLengths, targets, targetLengths, numPairs, config);
+                if (batch == NULL) {
+                    printf("  batch returned NULL: \x1B[31mFAIL\x1B[0m\n");
+                    allPass = false;
+                    continue;
+                }
+                for (int i = 0; i < numPairs; i++) {
+                    EdlibAlignResult single = edlibAlign(
+                            queries[i], queryLengths[i], targets[i], targetLengths[i], config);
+                    EdlibAlignResult batched = batch[i];
+                    bool same = single.status == batched.status &&
+                                single.editDistance == batched.editDistance &&
+                                single.alphabetLength == batched.alphabetLength &&
+                                single.numLocations == batched.numLocations &&
+                                single.alignmentLength == batched.alignmentLength &&
+                                (single.alignment == NULL) == (batched.alignment == NULL) &&
+                                (single.startLocations == NULL) == (batched.startLocations == NULL);
+                    for (int j = 0; same && j < single.numLocations; j++) {
+                        same = single.endLocations[j] == batched.endLocations[j];
+                        if (single.startLocations != NULL) {
+                            same = same && single.startLocations[j] == batched.startLocations[j];
+                        }
+                    }
+                    if (same && single.alignment != NULL) {
+                        same = memcmp(single.alignment, batched.alignment, single.alignmentLength) == 0;
+                    }
+                    if (!same) {
+                        printf("  mismatch mode=%d task=%d k=%d pair=%d\n", modes[m], tasks[t], ks[kIdx], i);
+                        allPass = false;
+                    }
+                    edlibFreeAlignResult(single);
+                }
+                edlibFreeAlignResults(batch, numPairs);
+            }
+        }
+    }
+
+    // edlibAlignMany must also match single calls, for the shared query.
+    const char* query = "ACGTACGTAC";
+    int queryLength = 10;
+    EdlibAlignConfig config = edlibNewAlignConfig(-1, EDLIB_MODE_HW, EDLIB_TASK_PATH, NULL, 0);
+    EdlibAlignResult* many = edlibAlignMany(query, queryLength, targets, targetLengths, numPairs, config);
+    if (many == NULL) {
+        printf("  alignMany returned NULL: \x1B[31mFAIL\x1B[0m\n");
+        allPass = false;
+    } else {
+        for (int i = 0; i < numPairs; i++) {
+            EdlibAlignResult single = edlibAlign(query, queryLength, targets[i], targetLengths[i], config);
+            bool same = single.editDistance == many[i].editDistance &&
+                        single.numLocations == many[i].numLocations &&
+                        single.alignmentLength == many[i].alignmentLength;
+            if (same && single.alignment != NULL) {
+                same = memcmp(single.alignment, many[i].alignment, single.alignmentLength) == 0;
+            }
+            if (!same) {
+                printf("  alignMany mismatch pair=%d\n", i);
+                allPass = false;
+            }
+            edlibFreeAlignResult(single);
+        }
+        edlibFreeAlignResults(many, numPairs);
+    }
+
+    printf(allPass ? "  \x1B[32mOK\x1B[0m\n" : "  \x1B[31mFAIL\x1B[0m\n");
+    return allPass;
+}
+
 bool testEmptySequences() {
     printf("Empty query or target:\n");
 
@@ -571,10 +658,10 @@ bool testEmptySequences() {
 
 bool runTests() {
     // TODO: make this global vector where tests have to add themselves.
-    int numTests = 19;
+    int numTests = 20;
     bool (* tests [])() = {test1, test2, test3, test4, test5, test6,
                            test7, test8, test9, test10, test11, test12, test13, test14, test15, test16,
-                           testCigar, testCustomEqualityRelation, testEmptySequences};
+                           testCigar, testCustomEqualityRelation, testEmptySequences, testBatchParity};
 
     bool allTestsPassed = true;
     for (int i = 0; i < numTests; i++) {
